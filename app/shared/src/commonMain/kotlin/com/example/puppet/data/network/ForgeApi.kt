@@ -3,6 +3,7 @@ package com.example.puppet.data.network
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.ClientRequestException
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.http.HttpStatusCode
@@ -19,7 +20,7 @@ internal class ForgeApi(
     private val baseUrl: String,
 ) {
     suspend fun modules(query: String, limit: Int, offset: Int): JsonElement =
-        client.get {
+        getJson {
             url {
                 takeFrom(baseUrl)
                 appendPathSegments("v3", "modules")
@@ -33,23 +34,32 @@ internal class ForgeApi(
                 // С поисковым запросом API само сортирует по релевантности.
                 parameter("query", query)
             }
-        }.body<JsonElement>()
+        }
 
     /** JSON ответа или `null`, если модуля нет (404). */
     suspend fun module(slug: String): JsonElement? =
         try {
-            client.get {
+            getJson {
                 url {
                     takeFrom(baseUrl)
                     appendPathSegments("v3", "modules", slug)
                 }
                 parameter("exclude_fields", EXCLUDED_FIELDS)
-            }.body<JsonElement>()
+            }
         } catch (e: ClientRequestException) {
             if (e.response.status == HttpStatusCode.NotFound) null else throw e
         }
 
     fun close() = client.close()
+
+    private suspend fun getJson(request: HttpRequestBuilder.() -> Unit): JsonElement =
+        try {
+            client.get(block = request).body()
+        } catch (e: Error) {
+            // Движок Ktor JS/Wasm оборачивает отклонённый fetch в Error.
+            if (e.message != "Fail to fetch" || e.cause == null) throw e
+            throw IllegalStateException("Ошибка запроса Puppet Forge", e)
+        }
 
     private companion object {
         // Список релизов и тексты README, CHANGELOG, лицензии и справки экрану не нужны,

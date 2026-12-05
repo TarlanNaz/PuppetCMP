@@ -18,4 +18,16 @@
     <string name="language_switch">EN</string>
     <string name="load_error">Не удалось загрузить данные</string>
     <string name="action_retry">Повторить</string>
+    <string name="catalog">Каталог</string>
+    <string name="favorites">Избранное</string>
+    <string name="favorites_empty">В избранном пока ничего нет</string>
+    <string name="add_favorite">Добавить в избранное</string>
+    <string name="remove_favorite">Убрать из избранного</string>
+    <string name="export_favorites">Экспортировать избранное</string>
+    <string name="export_saved">Файл сохранён: %1$s</string>
+    <string name="export_download">Браузер начал загрузку файла</string>
+    <string name="export_failed">Не удалось экспортировать избранное</string>
+    <string name="storage_error">Не удалось сохранить изменения</string>
+    <string name="catalog_cached">Данные из кэша</string>
+    <string name="select_module">Выберите модуль, чтобы посмотреть детали</string>
 </resources>

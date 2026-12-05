@@ -74,7 +74,7 @@ class ModuleListViewModel(
             if (debounce) delay(SEARCH_DEBOUNCE_MS)
             val query = _state.value.query
             _state.update {
-                it.copy(items = emptyList(), status = ListStatus.Loading, append = AppendStatus.Idle)
+                it.copy(items = emptyList(), status = ListStatus.Loading, append = AppendStatus.Idle, fromCache = false)
             }
             try {
                 val page = repository.getModulesPage(query = query, offset = 0)
@@ -85,6 +85,7 @@ class ModuleListViewModel(
                     it.copy(
                         items = cards,
                         status = ListStatus.Content,
+                        fromCache = page.fromCache,
                         append = if (page.nextOffset == null) AppendStatus.End else AppendStatus.Idle,
                     )
                 }
@@ -112,6 +113,7 @@ class ModuleListViewModel(
                 _state.update {
                     it.copy(
                         items = merged,
+                        fromCache = it.fromCache || page.fromCache,
                         append = if (page.nextOffset == null) AppendStatus.End else AppendStatus.Idle,
                     )
                 }

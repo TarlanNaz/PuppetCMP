@@ -41,7 +41,14 @@ class NeighboursTest {
             client = HttpClient(engine) { configureForgeClient(json) },
             baseUrl = "https://forge.test",
         )
-        return ModuleRepositoryImpl(api = api, parser = ForgeParser(json), workDispatcher = Dispatchers.Unconfined)
+        val store = TestKeyValueStore()
+        return ModuleRepositoryImpl(
+            api = api,
+            parser = ForgeParser(json),
+            catalog = CatalogCache(store, json),
+            favorites = FavoritesStore(store, json),
+            workDispatcher = Dispatchers.Unconfined,
+        )
     }
 
     private fun moduleJson(module: Pair<String, Long>) =

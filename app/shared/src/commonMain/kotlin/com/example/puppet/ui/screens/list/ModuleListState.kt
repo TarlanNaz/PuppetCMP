@@ -11,6 +11,7 @@ data class ModuleListState(
     val items: List<ModuleCardUi> = emptyList(),
     val status: ListStatus = ListStatus.Loading,
     val append: AppendStatus = AppendStatus.Idle,
+    val fromCache: Boolean = false,
 )
 
 /** Что с первой страницей. */

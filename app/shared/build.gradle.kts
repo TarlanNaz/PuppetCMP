@@ -137,6 +137,8 @@ kotlin {
         }
         commonMain.dependencies {
             implementation(libs.jetbrains.navigation3.ui)
+            implementation(libs.compose.adaptive.navigation3)
+            implementation(libs.androidx.lifecycle.viewmodelNavigation3)
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
