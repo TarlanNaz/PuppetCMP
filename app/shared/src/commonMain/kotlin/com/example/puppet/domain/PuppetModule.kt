@@ -1,5 +1,8 @@
 package com.example.puppet.domain
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class PuppetModule(
     val slug: String,
     val name: String,

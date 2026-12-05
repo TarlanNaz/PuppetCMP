@@ -7,6 +7,7 @@ import com.example.puppet.domain.ModuleRepository
 import com.example.puppet.domain.ModulesPage
 import com.example.puppet.domain.PuppetModule
 import com.example.puppet.domain.neighboursOf
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -14,21 +15,27 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Репозиторий на живых данных. Адрес API приходит из конфигурации сборки. */
-fun createModuleRepository(): ModuleRepository {
+internal fun createModuleRepository(
+    catalog: CatalogCache,
+    favorites: FavoritesStore,
+): ModuleRepositoryImpl {
     val json = createForgeJson()
     return ModuleRepositoryImpl(
         api = ForgeApi(client = createHttpClient(json), baseUrl = AppConfig.FORGE_BASE_URL),
         parser = ForgeParser(json),
+        catalog = catalog,
+        favorites = favorites,
     )
 }
 
 internal class ModuleRepositoryImpl(
     private val api: ForgeApi,
     private val parser: ForgeParser,
+    private val catalog: CatalogCache,
+    private val favorites: FavoritesStore,
     private val workDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ModuleRepository {
 
-    // Всё, что лежит ниже, хранится только в памяти. На диск ничего не пишется.
     private val cacheMutex = Mutex()
     private val cache = mutableMapOf<String, PuppetModule>()
 
@@ -38,25 +45,39 @@ internal class ModuleRepositoryImpl(
     private var rankingNextOffset: Int? = null
     private var rankingComplete = false
 
-    override suspend fun getModulesPage(query: String, offset: Int): ModulesPage {
-        val trimmed = query.trim()
-        val page = fetchPage(query = trimmed, limit = PAGE_SIZE, offset = offset)
-        if (trimmed.isEmpty()) extendRanking(offset, page)
-        return page
+    override suspend fun getModulesPage(query: String, offset: Int): ModulesPage =
+        withContext(workDispatcher) {
+            val trimmed = query.trim()
+            val page = withOfflineFallback({ catalog.page(trimmed, offset) }) {
+                fetchPage(query = trimmed, limit = PAGE_SIZE, offset = offset)
+                    .also { catalog.savePage(trimmed, offset, it) }
+            }
+            if (trimmed.isEmpty()) extendRanking(offset, page)
+            page
+        }
+
+    override suspend fun getModule(slug: String): PuppetModule? = withContext(workDispatcher) {
+        withOfflineFallback({ availableModule(slug) }) {
+            api.module(slug)?.let(parser::parseModule)?.also { module ->
+                remember(listOf(module))
+                catalog.saveModule(module)
+            }
+        }
     }
 
-    override suspend fun getModule(slug: String): PuppetModule? {
-        // Десериализация и маппинг — вне UI-диспетчера: ответ бывает большим.
-        val module = withContext(workDispatcher) {
-            api.module(slug)?.let(parser::parseModule)
-        } ?: return null
-        remember(listOf(module))
-        return module
+    suspend fun availableModule(slug: String): PuppetModule? = withContext(workDispatcher) {
+        cacheMutex.withLock { cache[slug] }
+            ?: catalog.module(slug)
+            ?: favorites.modules.value.firstOrNull { it.slug == slug }
     }
 
-    override suspend fun getNeighbours(slug: String): List<PuppetModule> {
-        val module = cacheMutex.withLock { cache[slug] } ?: getModule(slug) ?: return emptyList()
-        return neighboursFromRanking(slug) ?: neighboursFromCatalog(module)
+    override suspend fun getNeighbours(slug: String): List<PuppetModule> = withContext(workDispatcher) {
+        val module = availableModule(slug) ?: getModule(slug) ?: return@withContext emptyList()
+        val ranked = neighboursFromRanking(slug)
+        if (ranked != null) return@withContext ranked
+        withOfflineFallback({ catalog.neighbours(slug) }) {
+            neighboursFromCatalog(module).also { catalog.saveNeighbours(slug, it) }
+        }
     }
 
     override fun close() {
@@ -132,6 +153,15 @@ internal class ModuleRepositoryImpl(
             modules.forEach { cache[it.slug] = it }
         }
     }
+
+    private suspend fun <T> withOfflineFallback(cached: suspend () -> T?, load: suspend () -> T): T =
+        try {
+            load()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            cached() ?: throw e
+        }
 
     private companion object {
         const val PAGE_SIZE = 20

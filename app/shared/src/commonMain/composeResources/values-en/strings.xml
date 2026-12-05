@@ -18,4 +18,16 @@
     <string name="language_switch">RU</string>
     <string name="load_error">Failed to load data</string>
     <string name="action_retry">Retry</string>
+    <string name="catalog">Catalog</string>
+    <string name="favorites">Favorites</string>
+    <string name="favorites_empty">No favorites yet</string>
+    <string name="add_favorite">Add to favorites</string>
+    <string name="remove_favorite">Remove from favorites</string>
+    <string name="export_favorites">Export favorites</string>
+    <string name="export_saved">File saved to %1$s</string>
+    <string name="export_download">The browser started downloading the file</string>
+    <string name="export_failed">Could not export favorites</string>
+    <string name="storage_error">Could not save your changes</string>
+    <string name="catalog_cached">Showing cached data</string>
+    <string name="select_module">Select a module to see its details</string>
 </resources>

@@ -3,6 +3,7 @@ package com.example.puppet.ui.screens.detail
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.puppet.ui.components.LoadError
+import com.example.puppet.ui.components.FavoriteButton
 import com.example.puppet.ui.components.ModuleAvatar
 import com.example.puppet.ui.model.ModuleDetailUi
 import com.example.puppet.resources.Res
@@ -36,6 +38,8 @@ import org.jetbrains.compose.resources.stringResource
 fun ModuleDetailScreen(
     state: ModuleDetailState,
     onIntent: (ModuleDetailIntent) -> Unit,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (state) {
@@ -55,6 +59,8 @@ fun ModuleDetailScreen(
             module = state.module,
             neighbours = state.neighbours,
             onIntent = onIntent,
+            isFavorite = isFavorite,
+            onToggleFavorite = onToggleFavorite,
             modifier = modifier,
         )
     }
@@ -65,15 +71,20 @@ private fun ModuleDetailContent(
     module: ModuleDetailUi,
     neighbours: NeighboursState,
     onIntent: (ModuleDetailIntent) -> Unit,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(24.dp),
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         ModuleAvatar(initial = module.initial, size = 96.dp)
-        Text(module.name, style = MaterialTheme.typography.headlineMedium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(module.name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.headlineMedium)
+            FavoriteButton(selected = isFavorite, onToggle = onToggleFavorite)
+        }
         Text(
             stringResource(Res.string.detail_owner, module.owner),
             color = MaterialTheme.colorScheme.onSurfaceVariant,

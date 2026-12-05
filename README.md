@@ -1,7 +1,7 @@
-# Каталог Puppet Forge — живые данные на Compose Multiplatform (ЛР4)
+# Каталог Puppet Forge — персистентность и платформа (ЛР5)
 
-Каталог модулей Puppet Forge. Данные приходят из API Puppet Forge по сети:
-список грузится страницами, поиск выполняет сервер.
+Каталог загружает модули из API Puppet Forge страницами. Просмотренные страницы,
+избранное, язык и тема остаются доступны после перезапуска.
 
 ## Настройка
 
@@ -21,12 +21,31 @@ forge.baseUrl=<адрес API Puppet Forge, без /v3>
 
 ```bash
 ./gradlew :app:desktopApp:run                    # основной таргет, интерфейс на русском
-./gradlew :app:desktopApp:run -Plocale=en        # тот же интерфейс на английском
+./gradlew :app:desktopApp:run -Plocale=en        # английский при первом запуске
 ./gradlew :app:androidApp:assembleDebug          # Android
 ./gradlew :app:webApp:wasmJsBrowserDevelopmentRun  # wasm в браузере
-./gradlew :app:shared:jvmTest                    # тесты разбора ответа
+./gradlew :app:shared:jvmTest                    # тесты API, разбора ответа и офлайна
 python3 tools/check-strings.py                   # паритет ключей локалей
 ```
+
+## Проверка ЛР5
+
+| Проверка | Ожидаемый результат |
+|---|---|
+| Отметить модуль звездой, переключить тему и язык, перезапустить приложение | Модуль есть в «Избранном», тема и язык восстановлены. |
+| Загрузить каталог и вторую страницу, отключить сеть, открыть приложение снова | Видны сохранённые страницы и пометка «Данные из кэша». Поиск по новым запросам проверяет загруженные модули. |
+| Открыть модуль и менять ширину окна или ориентацию планшета | От 840 dp список и детали стоят рядом, в узком окне виден один экран. Выбранный модуль и поисковый запрос сохраняются при смене раскладки. |
+| Открыть детали в браузере, скопировать адрес и открыть его в новой вкладке | Адрес содержит `#/modules/<slug>`. Кнопки браузера «Назад» и «Вперёд» меняют экран вместе с адресом. |
+| Нажать кнопку экспорта в «Избранном» | Desktop сохраняет `puppet-forge-favorites.txt` в домашней папке. Android пишет его в каталог приложения, iOS в Documents. Веб передаёт файл браузеру для скачивания. |
+
+Для перезагрузки веб-страницы без сети сначала откройте её онлайн через HTTPS
+или localhost и дождитесь установки service worker. Он сохраняет оболочку и
+ресурсы приложения. Каталог, избранное и настройки хранятся в `localStorage`,
+отдельно для каждого origin. На desktop используется `~/.puppet-forge`, на
+Android — `SharedPreferences`, на iOS — `NSUserDefaults`.
+
+Строки и оба варианта звезды лежат в `composeResources`. В браузере эти
+файлы загружаются отдельно, на desktop и Android они идут в пакете приложения.
 
 ## Устройство
 
@@ -38,7 +57,8 @@ app/shared/src/commonMain/kotlin/com/example/puppet/
   domain/                PuppetModule, ModulesPage, ModuleRepository, соседи
   data/network/          ForgeApi (запросы) и expect platformHttpClient
   data/dto/              модели ответа API (kotlinx.serialization)
-  data/                  ForgeParser (разбор и маппинг), ModuleRepositoryImpl
+  data/                  ForgeParser, ModuleRepositoryImpl, CatalogCache, FavoritesStore
+  store/                 контракт строкового хранилища и expect-фабрика
   ui/navigation/         Navigator (бэкстек) и AppNavDisplay (NavDisplay)
   ui/model/              UI-модели и мапперы
   ui/components/         AppScaffold, CardSurface, ModuleAvatar, LoadError
@@ -58,7 +78,9 @@ app/shared/src/{android,jvm,ios,js,wasmJs}Main/.../data/network/
   преобразует его в DTO и доменные модели. Клиент и парсер получают общий `Json` извне.
 - Разбор JSON, перевод в UI-модели и склейка страниц выполняются на
   `Dispatchers.Default`, а не на UI-диспетчере.
-- Кэш — только в памяти. На диск ничего не сохраняется.
+- Успешные ответы попадают в ограниченный локальный кэш. При ошибке запроса
+  репозиторий использует сохранённый ответ. Битый JSON считается пустым кэшем.
+  Полные карточки избранного хранятся отдельным ключом и доступны при потере кэша.
 - Соседи модуля — соседние места в рейтинге всего каталога по загрузкам. Если модуль
   есть в уже загруженном начале списка, они берутся оттуда без запросов; иначе позиция
   находится двоичным поиском по смещению (около 13 запросов по одной записи) и окно
@@ -67,7 +89,7 @@ app/shared/src/{android,jvm,ios,js,wasmJs}Main/.../data/network/
   при очистке хранилища ViewModel он закрывается.
 - Навигация — Navigation 3, мультиплатформенная сборка JetBrains
   `org.jetbrains.androidx.navigation3:navigation3-ui`. Заданы прямой переход,
-  возврат и предиктивный возврат.
+  возврат и предиктивный возврат. Адаптивная сцена Navigation 3 использует ширину окна.
 - Экраны — MVI: вниз состояние (`StateFlow` из ViewModel), вверх намерения
   (`onIntent`). ViewModel в экран не передаётся. Состояния помечены `@Immutable`.
 - Подписи — только в `composeResources`: `values` (русский) и `values-en`.
